@@ -3,6 +3,7 @@ import '../data/dtos/menu_dto.dart';
 import '../data/repositories/menu_items_repository.dart';
 import '../network/api_exception.dart';
 import 'repository_providers.dart';
+import 'branch_context_service.dart';
 
 // ── Menu Items State ──────────────────────────────────────────────────────────
 class MenuItemsState {
@@ -10,25 +11,36 @@ class MenuItemsState {
   final String? error;
   // Normalized store: itemId -> MenuItemDto
   final Map<String, MenuItemDto> byId;
+  final Map<String, bool> branchAvailability;
   final bool isInitialized;
 
   const MenuItemsState({
     this.isLoading = false,
     this.error,
     this.byId = const {},
+    this.branchAvailability = const {},
     this.isInitialized = false,
   });
+
+  bool isItemAvailable(MenuItemDto item) {
+    if (branchAvailability.containsKey(item.id)) {
+      return branchAvailability[item.id]!;
+    }
+    return item.isAvailable;
+  }
 
   MenuItemsState copyWith({
     bool? isLoading,
     String? error,
     Map<String, MenuItemDto>? byId,
+    Map<String, bool>? branchAvailability,
     bool? isInitialized,
   }) {
     return MenuItemsState(
       isLoading: isLoading ?? this.isLoading,
       error: error, // intentionally overwriting to allow clearing
       byId: byId ?? this.byId,
+      branchAvailability: branchAvailability ?? this.branchAvailability,
       isInitialized: isInitialized ?? this.isInitialized,
     );
   }
@@ -46,8 +58,48 @@ class MenuItemsState {
 // ── Menu Items Notifier ───────────────────────────────────────────────────────
 class MenuItemsNotifier extends StateNotifier<MenuItemsState> {
   final MenuItemsRepository _repository;
+  final Ref _ref;
 
-  MenuItemsNotifier(this._repository) : super(const MenuItemsState());
+  MenuItemsNotifier(this._repository, this._ref) : super(const MenuItemsState()) {
+    _ref.listen(currentBranchProvider, (previous, next) {
+      final branch = next.value;
+      if (branch != null) {
+        loadBranchOverrides(branch.id);
+      } else {
+        state = state.copyWith(branchAvailability: const {});
+      }
+    });
+  }
+
+  Future<void> loadBranchOverrides(String branchId) async {
+    final result = await _repository.getBranchItemOverrides(branchId);
+    if (!mounted) return;
+    if (result is Success<Map<String, bool>>) {
+      state = state.copyWith(branchAvailability: result.value);
+    }
+  }
+
+  Future<Result<void>> toggleBranchItemAvailability({
+    required String branchId,
+    required String itemId,
+    required bool isAvailable,
+  }) async {
+    final prevAvailability = Map<String, bool>.from(state.branchAvailability);
+    final nextAvailability = Map<String, bool>.from(state.branchAvailability);
+    nextAvailability[itemId] = isAvailable;
+    state = state.copyWith(branchAvailability: nextAvailability);
+
+    final result = await _repository.setBranchItemVisibility(
+      branchId: branchId,
+      itemId: itemId,
+      isVisible: isAvailable,
+    );
+
+    if (result is Failure<void>) {
+      state = state.copyWith(branchAvailability: prevAvailability);
+    }
+    return result;
+  }
 
   /// Loads menu items. For scale, we rely on the repository's pagination logic.
   /// Here we aggregate pages into our normalized store.
@@ -59,6 +111,11 @@ class MenuItemsNotifier extends StateNotifier<MenuItemsState> {
     if (state.isInitialized && !forceRefresh && categoryId == null) return;
 
     state = state.copyWith(isLoading: true, error: null);
+
+    final currentBranch = _ref.read(currentBranchProvider).value;
+    if (currentBranch != null) {
+      loadBranchOverrides(currentBranch.id);
+    }
 
     final result = await _repository.getMenuItems(categoryId: categoryId);
     if (!mounted) return;
@@ -148,7 +205,7 @@ class MenuItemsNotifier extends StateNotifier<MenuItemsState> {
 final menuItemsProvider =
     StateNotifierProvider<MenuItemsNotifier, MenuItemsState>((ref) {
       final repo = ref.watch(menuItemsRepositoryProvider);
-      return MenuItemsNotifier(repo)..loadMenuItems();
+      return MenuItemsNotifier(repo, ref)..loadMenuItems();
     });
 
 // Selector for a specific category's items

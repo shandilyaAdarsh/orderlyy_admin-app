@@ -126,4 +126,67 @@ class ApiMenuItemsRepository implements MenuItemsRepository {
       return Failure(ApiFailure(e.toString()));
     }
   }
+
+  @override
+  Future<Result<Map<String, bool>>> getBranchItemOverrides(String branchId) async {
+    try {
+      final response = await _dioClient.get(
+        '${ApiConstants.apiVersion}/tenants/$_tenantId/menu/branch/$branchId/overrides',
+      );
+
+      if (response.data['success'] == true) {
+        final list = response.data['data'] as List<dynamic>? ?? [];
+        final map = <String, bool>{};
+        for (final item in list) {
+          if (item is Map<String, dynamic>) {
+            final id = (item['item_id'] ?? item['menu_item_id'])?.toString();
+            final isAvailable = item['is_available'] ?? item['is_visible'] ?? true;
+            if (id != null) {
+              map[id] = isAvailable == true;
+            }
+          }
+        }
+        return Success(map);
+      } else {
+        final errorMessage =
+            response.data['error']?['message'] ?? 'Failed to fetch branch overrides';
+        return Failure(ApiFailure(errorMessage, ApiErrorCode.serverError));
+      }
+    } on ApiException catch (e) {
+      return Failure(ApiFailure(e.message, e.code));
+    } catch (e) {
+      return Failure(ApiFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Result<void>> setBranchItemVisibility({
+    required String branchId,
+    required String itemId,
+    required bool isVisible,
+  }) async {
+    try {
+      final response = await _dioClient.put(
+        '${ApiConstants.apiVersion}/tenants/$_tenantId/menu/branch/$branchId/items/$itemId/override',
+        data: {
+          'is_available': isVisible,
+          'is_visible': isVisible,
+        },
+      );
+
+      if (response.statusCode == 200 ||
+          response.statusCode == 204 ||
+          response.data?['success'] == true) {
+        return const Success(null);
+      } else {
+        final errorMessage =
+            response.data?['error']?['message'] ?? 'Failed to update branch item availability';
+        return Failure(ApiFailure(errorMessage, ApiErrorCode.serverError));
+      }
+    } on ApiException catch (e) {
+      return Failure(ApiFailure(e.message, e.code));
+    } catch (e) {
+      return Failure(ApiFailure(e.toString()));
+    }
+  }
 }

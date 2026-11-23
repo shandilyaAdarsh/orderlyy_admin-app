@@ -9,6 +9,7 @@ import '../../core/auth/app_auth_provider.dart';
 import '../../core/data/dtos/menu_dto.dart';
 import '../../core/providers/categories_provider.dart';
 import '../../core/providers/menu_items_provider.dart';
+import '../../core/providers/branch_context_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/network/api_exception.dart';
@@ -50,20 +51,48 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
   }
 
   Future<void> _toggleItemAvailability(MenuItemDto item) async {
-    final currentVal = item.isAvailable;
+    final menuItemsState = ref.read(menuItemsProvider);
+    final currentVal = menuItemsState.isItemAvailable(item);
+    final nextVal = !currentVal;
+    final currentBranch = ref.read(currentBranchProvider).value;
+
     try {
-      final updatedItem = item.copyWith(isAvailable: !currentVal);
-      await ref.read(menuItemsProvider.notifier).updateMenuItem(updatedItem);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '${item.name} is now ${!currentVal ? 'Available' : 'Sold Out'}',
+      if (currentBranch != null) {
+        final result = await ref
+            .read(menuItemsProvider.notifier)
+            .toggleBranchItemAvailability(
+              branchId: currentBranch.id,
+              itemId: item.id,
+              isAvailable: nextVal,
+            );
+        if (result is Failure<void>) {
+          throw Exception(result.error.message);
+        }
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                '${item.name} is now ${nextVal ? 'Available' : 'Sold Out'} for ${currentBranch.name}',
+              ),
+              behavior: SnackBarBehavior.floating,
+              backgroundColor: nextVal ? AppColors.success : AppTheme.error,
             ),
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: !currentVal ? AppColors.success : AppTheme.error,
-          ),
-        );
+          );
+        }
+      } else {
+        final updatedItem = item.copyWith(isAvailable: nextVal);
+        await ref.read(menuItemsProvider.notifier).updateMenuItem(updatedItem);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                '${item.name} is now ${nextVal ? 'Available' : 'Sold Out'}',
+              ),
+              behavior: SnackBarBehavior.floating,
+              backgroundColor: nextVal ? AppColors.success : AppTheme.error,
+            ),
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -965,13 +994,14 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
 
   // ── Nested Category Item Row Widget ─────────────────────────────────────────
   Widget _buildNestedItemRow(MenuItemDto item, String catId) {
+    final isAvailable = ref.watch(menuItemsProvider).isItemAvailable(item);
     IconData itemIcon = Icons.lunch_dining_rounded;
     if (catId == 'cat-004') itemIcon = Icons.local_cafe_rounded;
     if (catId == 'cat-005') itemIcon = Icons.icecream_rounded;
     if (catId == 'cat-001') itemIcon = Icons.bakery_dining_rounded;
 
     return Opacity(
-      opacity: item.isAvailable ? 1.0 : 0.6,
+      opacity: isAvailable ? 1.0 : 0.6,
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
         decoration: BoxDecoration(
@@ -1019,7 +1049,7 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
                     style: AppTheme.bodyMd.copyWith(
                       fontWeight: FontWeight.w700,
                       fontSize: 12.sp,
-                      color: item.isAvailable
+                      color: isAvailable
                           ? AppTheme.onSurface
                           : AppTheme.secondary,
                     ),
@@ -1027,12 +1057,12 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
-                    item.isAvailable
+                    isAvailable
                         ? '₹${(item.basePriceAmount / 100).toStringAsFixed(2)}'
                         : '₹${(item.basePriceAmount / 100).toStringAsFixed(2)} (Sold Out)',
                     style: AppTheme.bodySm.copyWith(
                       fontSize: 10.sp,
-                      color: item.isAvailable
+                      color: isAvailable
                           ? AppTheme.primary
                           : AppTheme.secondary.withValues(alpha: 0.8),
                     ),
@@ -1049,14 +1079,14 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
                 width: 32.w,
                 height: 18.h,
                 decoration: BoxDecoration(
-                  color: item.isAvailable
+                  color: isAvailable
                       ? AppTheme.primaryContainer
                       : AppTheme.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(9.r),
                 ),
                 child: AnimatedAlign(
                   duration: 200.ms,
-                  alignment: item.isAvailable
+                  alignment: isAvailable
                       ? Alignment.centerRight
                       : Alignment.centerLeft,
                   child: Container(

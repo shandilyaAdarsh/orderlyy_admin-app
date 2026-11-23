@@ -20,4 +20,14 @@ abstract class MenuItemsRepository {
 
   /// Soft-deletes a menu item. Backend handles visibility changes and updates `deleted_at`.
   Future<Result<void>> deleteMenuItem(String itemId, int currentVersion);
+
+  /// Fetches branch overrides for menu items.
+  Future<Result<Map<String, bool>>> getBranchItemOverrides(String branchId);
+
+  /// Sets visibility / availability for a menu item in a specific branch.
+  Future<Result<void>> setBranchItemVisibility({
+    required String branchId,
+    required String itemId,
+    required bool isVisible,
+  });
 }
