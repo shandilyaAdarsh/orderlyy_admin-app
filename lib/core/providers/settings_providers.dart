@@ -33,6 +33,7 @@ class SettingsState {
 
 class SettingsNotifier extends StateNotifier<SettingsState> {
   final SettingsRepository _repository;
+  String? _inFlightKey;
 
   SettingsNotifier(this._repository) : super(const SettingsState());
 
@@ -44,12 +45,14 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   }) async {
     final cacheKey = branchId == null ? 'tenant' : 'branch_$branchId';
 
-    if (state.isLoading) return;
+    if (state.isLoading && _inFlightKey == cacheKey) return;
     if (state.settingsCache.containsKey(cacheKey) && !forceRefresh) return;
 
+    _inFlightKey = cacheKey;
     state = state.copyWith(isLoading: true, error: null);
 
     final result = await _repository.getSettings(branchId: branchId);
+    _inFlightKey = null;
 
     if (result is Success<TenantSettingsDto>) {
       final newCache = Map<String, TenantSettingsDto>.from(state.settingsCache);

@@ -16,9 +16,19 @@ class TenantSettingsDto {
   final String confirmationSound;
   final bool qrAutoAssign;
 
-  // Financial Defaults
+  // Tax, Localization & Financial Defaults
   final String gstNumber;
   final int defaultTaxBasisPoints; // STRICTLY integer minor units (500 = 5%)
+  final int serviceChargeBasisPoints; // STRICTLY integer minor units (0 = 0%)
+  final String currencyCode;
+  final String timezone;
+  final String locale;
+
+  // Receipt Printer Management
+  final String kitchenPrinterIp;
+  final String counterPrinterIp;
+  final String billingPrinterIp;
+  final String printerPaperWidth;
 
   // OCC & Audit
   final DateTime updatedAt;
@@ -37,6 +47,14 @@ class TenantSettingsDto {
     required this.qrAutoAssign,
     required this.gstNumber,
     required this.defaultTaxBasisPoints,
+    this.serviceChargeBasisPoints = 0,
+    this.currencyCode = 'USD',
+    this.timezone = 'UTC',
+    this.locale = 'en-US',
+    this.kitchenPrinterIp = '',
+    this.counterPrinterIp = '',
+    this.billingPrinterIp = '',
+    this.printerPaperWidth = '80mm',
     required this.updatedAt,
     required this.versionNum,
   });
@@ -56,10 +74,19 @@ class TenantSettingsDto {
         gstNumber: json['gst_number'] as String? ?? '',
         defaultTaxBasisPoints:
             (json['default_tax_basis_points'] as num?)?.toInt() ?? 500,
+        serviceChargeBasisPoints:
+            (json['service_charge_basis_points'] as num?)?.toInt() ?? 0,
+        currencyCode: json['currency_code'] as String? ?? 'USD',
+        timezone: json['timezone'] as String? ?? 'UTC',
+        locale: json['locale'] as String? ?? 'en-US',
+        kitchenPrinterIp: json['kitchen_printer_ip'] as String? ?? '',
+        counterPrinterIp: json['counter_printer_ip'] as String? ?? '',
+        billingPrinterIp: json['billing_printer_ip'] as String? ?? '',
+        printerPaperWidth: json['printer_paper_width'] as String? ?? '80mm',
         updatedAt: json['updated_at'] != null
             ? DateTime.parse(json['updated_at'] as String)
             : DateTime.now().toUtc(),
-        versionNum: json['version_num'] as int? ?? 1,
+        versionNum: (json['version_num'] as num?)?.toInt() ?? 1,
       );
 
   Map<String, dynamic> toJson() => {
@@ -75,6 +102,14 @@ class TenantSettingsDto {
     'qr_auto_assign': qrAutoAssign,
     'gst_number': gstNumber,
     'default_tax_basis_points': defaultTaxBasisPoints,
+    'service_charge_basis_points': serviceChargeBasisPoints,
+    'currency_code': currencyCode,
+    'timezone': timezone,
+    'locale': locale,
+    'kitchen_printer_ip': kitchenPrinterIp,
+    'counter_printer_ip': counterPrinterIp,
+    'billing_printer_ip': billingPrinterIp,
+    'printer_paper_width': printerPaperWidth,
     'version_num': versionNum, // Critical for OCC updates
   };
 
@@ -91,6 +126,14 @@ class TenantSettingsDto {
     bool? qrAutoAssign,
     String? gstNumber,
     int? defaultTaxBasisPoints,
+    int? serviceChargeBasisPoints,
+    String? currencyCode,
+    String? timezone,
+    String? locale,
+    String? kitchenPrinterIp,
+    String? counterPrinterIp,
+    String? billingPrinterIp,
+    String? printerPaperWidth,
     DateTime? updatedAt,
     int? versionNum,
   }) {
@@ -108,6 +151,15 @@ class TenantSettingsDto {
       gstNumber: gstNumber ?? this.gstNumber,
       defaultTaxBasisPoints:
           defaultTaxBasisPoints ?? this.defaultTaxBasisPoints,
+      serviceChargeBasisPoints:
+          serviceChargeBasisPoints ?? this.serviceChargeBasisPoints,
+      currencyCode: currencyCode ?? this.currencyCode,
+      timezone: timezone ?? this.timezone,
+      locale: locale ?? this.locale,
+      kitchenPrinterIp: kitchenPrinterIp ?? this.kitchenPrinterIp,
+      counterPrinterIp: counterPrinterIp ?? this.counterPrinterIp,
+      billingPrinterIp: billingPrinterIp ?? this.billingPrinterIp,
+      printerPaperWidth: printerPaperWidth ?? this.printerPaperWidth,
       updatedAt: updatedAt ?? this.updatedAt,
       versionNum: versionNum ?? this.versionNum,
     );
